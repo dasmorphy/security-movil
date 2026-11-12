@@ -107,6 +107,18 @@ class DioInterceptor extends Interceptor {
       return;
     }
 
+    // Timeouts/sin conexión en peticiones con respaldo offline: el formulario
+    // ya avisa que se guardó localmente, no se muestra un segundo error.
+    final offlineFallback = err.requestOptions.extra['offlineFallback'] == true;
+    if (offlineFallback &&
+        (err.type == DioExceptionType.connectionTimeout ||
+            err.type == DioExceptionType.sendTimeout ||
+            err.type == DioExceptionType.receiveTimeout ||
+            err.type == DioExceptionType.connectionError)) {
+      handler.next(err);
+      return;
+    }
+
     if (showError && statusCode != 401) {
       String message;
 

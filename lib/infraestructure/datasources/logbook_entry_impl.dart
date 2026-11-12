@@ -32,11 +32,16 @@ class LogbookEntryImpl extends LogbookEntryDatasource {
   /// Tiempo máximo total (conexión + subida + respuesta) para enviar un
   /// formulario de bitácora. Pasado este tiempo se cancela la petición y el
   /// formulario se guarda en modo offline.
-  static const _formDeadline = Duration(minutes: 1);
+  static const _formDeadline = Duration(seconds: 30);
 
   /// POST con límite de tiempo total. Los timeouts de Dio (send/receive) son
   /// por inactividad, así que con red inestable que envía datos a goteo nunca
   /// saltan; por eso se cancela la petición con un timer.
+  ///
+  /// El receiveTimeout global (20 s) se amplía por encima del límite total:
+  /// si no, mientras el servidor procesa las imágenes salta antes que el timer
+  /// y se muestra "Tiempo de espera agotado" aunque el formulario se guarde
+  /// en modo offline.
   Future<Response> _postWithDeadline(String path, FormData formData) async {
     final cancelToken = CancelToken();
     final timer = Timer(_formDeadline, () {
@@ -47,7 +52,14 @@ class LogbookEntryImpl extends LogbookEntryDatasource {
         path,
         data: formData,
         cancelToken: cancelToken,
-        options: onlyError(),
+        options: Options(
+          receiveTimeout: _formDeadline + const Duration(seconds: 5),
+          extra: {
+            'showErrorMessage': true,
+            'showSuccessMessage': false,
+            'offlineFallback': true,
+          },
+        ),
       );
     } finally {
       timer.cancel();
