@@ -175,7 +175,7 @@ class TechnicalRecordDetailModal extends StatelessWidget {
                       ),
 
                     if (item.images.isNotEmpty)
-                      ImagesGrid(title: 'Imágenes', images: item.images, urlNetwork: 'https://n8n.telearseg.net',),
+                      ImagesGrid(title: 'Imágenes', images: item.images, urlNetwork: 'https://vsion.telearseg.net',),
                   ],
                 ),
               ),

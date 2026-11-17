@@ -174,14 +174,15 @@ class _TechnicalRecordState extends ConsumerState<TechnicalRecordForm> {
   }
 
   bool _isFormCompleted() {
-    final imagesValid = widget.taskIncompleted != null && widget.taskIncompleted!.images.isNotEmpty
-        ? true
-        : _selectedImages.length >= 6 && _selectedImages.length <= 10;
+    // final imagesValid = widget.taskIncompleted != null && widget.taskIncompleted!.images.isNotEmpty
+    //     ? true
+    //     : _selectedImages.length >= 6 && _selectedImages.length <= 10;
 
     return _vehicle != '0' &&
         selectedUsers.isNotEmpty &&
-        materialsAdded.isNotEmpty &&
-        imagesValid;
+        materialsAdded.isNotEmpty;
+        // &&
+        // imagesValid;
   }
 
   Future<void> _savePendingTechnical(Map<String, dynamic> data) {
@@ -211,13 +212,13 @@ class _TechnicalRecordState extends ConsumerState<TechnicalRecordForm> {
       return;
     }
 
-    if (_selectedImages.isNotEmpty && _selectedImages.length < 6) {
-      setState(() {
-        imagesMinError = true;
-        isLoading = false;
-      });
-      return;
-    }
+    // if (_selectedImages.isNotEmpty && _selectedImages.length < 6) {
+    //   setState(() {
+    //     imagesMinError = true;
+    //     isLoading = false;
+    //   });
+    //   return;
+    // }
 
     if (_selectedImages.length > 10) {
       setState(() {
@@ -600,7 +601,7 @@ class _TechnicalRecordState extends ConsumerState<TechnicalRecordForm> {
 
                 if (showImage) ...[
                   CameraImagePicker(
-                    minImages: 6,
+                    // minImages: 6,
                     maxImages: 10,
                     isPickingImage: isPickingImage,
                     onPickingChanged: (value) {
