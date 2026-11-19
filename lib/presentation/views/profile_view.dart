@@ -123,11 +123,23 @@ class ProfileViewState extends ConsumerState<ProfileView> {
                                   fontSize: 12,
                                   color: Colors.grey,
                                 ),
-                              )
+                              ),
+                              const SizedBox(height: 4),
+                              // Editar nombre y foto del onboarding
+                              TextButton.icon(
+                                onPressed: () =>
+                                    context.push('/edit-profile'),
+                                icon: const Icon(Icons.edit, size: 16),
+                                label: const Text('Editar perfil'),
+                                style: TextButton.styleFrom(
+                                  foregroundColor:
+                                      const Color.fromARGB(189, 7, 213, 213),
+                                ),
+                              ),
                             ],
                           ),
                         ),
-                        const SizedBox(height: 32),
+                        const SizedBox(height: 15),
 
                         // INFORMACIÓN PERSONAL
                         // const Text(

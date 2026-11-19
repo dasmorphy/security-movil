@@ -72,4 +72,48 @@ class OnboardingNotifier extends StateNotifier<AsyncValue<void>> {
       rethrow;
     }
   }
+
+  /// Actualiza nombre y/o foto del perfil ya existente (desde ProfileView).
+  /// Conserva la fecha de creación original si el perfil ya existía.
+  Future<void> updateUserProfile({
+    required String name,
+    required String photoPath,
+  }) async {
+    state = const AsyncValue.loading();
+
+    try {
+      final userData = ref.read(userSessionProvider).maybeWhen(
+            data: (user) => user,
+            orElse: () => null,
+          );
+
+      if (userData == null) {
+        throw Exception('Usuario no autenticado');
+      }
+
+      final trimmedName = name.trim();
+      if (trimmedName.isEmpty) {
+        throw Exception('El nombre no puede estar vacío');
+      }
+
+      final current = hiveService.getUserProfile(userData.email);
+
+      final profile = UserProfileModel(
+        email: userData.email,
+        name: trimmedName,
+        photoPath: photoPath,
+        createdAt: current?.createdAt ?? DateTime.now(),
+      );
+
+      await hiveService.saveUserProfile(profile);
+
+      ref.read(userNameProvider.notifier).state = trimmedName;
+      ref.invalidate(userProfileProvider);
+
+      state = const AsyncValue.data(null);
+    } catch (e, stackTrace) {
+      state = AsyncValue.error(e, stackTrace);
+      rethrow;
+    }
+  }
 }

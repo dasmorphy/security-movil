@@ -34,6 +34,11 @@ final appRouter = GoRouter(
           builder: (context, state) => const PersonalDataScreen()
         ),
         GoRoute(
+          path: 'edit-profile',
+          name: EditProfileScreen.name,
+          builder: (context, state) => const EditProfileScreen(),
+        ),
+        GoRoute(
           path: 'change-email',
           name: ChangeEmailScreen.name,
           builder: (context, state) => const ChangeEmailScreen()
