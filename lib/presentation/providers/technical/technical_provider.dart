@@ -4,6 +4,7 @@ import 'package:zentinel/domain/entities/auditing_section.dart';
 import 'package:zentinel/domain/entities/client_technical.dart';
 import 'package:zentinel/domain/entities/graph_technical.dart';
 import 'package:zentinel/domain/entities/history_status_project.dart';
+import 'package:zentinel/domain/entities/inspection_support.dart';
 import 'package:zentinel/domain/entities/location_technical.dart';
 import 'package:zentinel/domain/entities/task_technical.dart';
 import 'package:zentinel/domain/entities/tech_material.dart';
@@ -25,6 +26,18 @@ final getTaskTechnical = StateNotifierProvider<CatalogNotifier<TaskTechnical>,
         };
         return repo.getTaskTechnical(mergedFilters);
       },
+    );
+  },
+);
+
+/// Soportes / asistencias (GLPI) asignados al técnico de la sesión.
+final getInspectionSupport = StateNotifierProvider<
+    CatalogNotifier<InspectionSupport>, List<InspectionSupport>>(
+  (ref) {
+    final repo = ref.watch(technicalRepositoryProvider);
+
+    return CatalogNotifier<InspectionSupport>(
+      (filters) => repo.getInspectionSupport({...?filters}),
     );
   },
 );
@@ -214,6 +227,21 @@ class FetchTechnicalProvider extends StateNotifier<AsyncValue<ApiResponse>> {
     } catch (e, st) {
       print('Error out E, $e');
       print('Error out ST, $st');
+      state = AsyncError(e, st);
+      return ApiResponse(
+        success: false,
+        message: e.toString(),
+      );
+    }
+  }
+
+  Future<ApiResponse> saveInspectionSupport(Map<String, dynamic> data) async {
+    state = const AsyncLoading();
+    try {
+      final response = await repository.saveInspectionSupport(data);
+      state = AsyncData(response);
+      return response;
+    } catch (e, st) {
       state = AsyncError(e, st);
       return ApiResponse(
         success: false,

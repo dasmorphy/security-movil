@@ -76,9 +76,7 @@ class _ServicesTechnicalState extends ConsumerState<ServicesTechnical> {
                   BasicServiceCard(
                       iconImage: 'iconentrada',
                       label: 'Soportes',
-                      onTap: () => context.push('/list-task-technical', extra: {
-                        'is_support': true
-                      })
+                      onTap: () => context.push('/list-support-technical')
                     ),
                 if (userData.hasPermission(Permissions.nuevoSoporteTecnico))
                   BasicServiceCard(

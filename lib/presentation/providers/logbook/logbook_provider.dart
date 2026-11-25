@@ -417,6 +417,17 @@ final getUsers = StateNotifierProvider<CatalogNotifier<User>, List<User>>(
   },
 );
 
+/// Usuarios elegibles como Responsable de un Soporte / Asistencia. Separado de
+/// [getUsers] para no pisar la lista de técnicos del mismo formulario.
+final getResponsibleUsers = StateNotifierProvider<CatalogNotifier<User>, List<User>>(
+  (ref) {
+    final repo = ref.watch(logbookEntryRepositoryProvider);
+    return CatalogNotifier<User>(
+      (filters) => repo.getUsers({...?filters}),
+    );
+  },
+);
+
 final getEmployeeMovementsById =
     StateNotifierProvider<
         CatalogNotifier<EmployeeMovement>,

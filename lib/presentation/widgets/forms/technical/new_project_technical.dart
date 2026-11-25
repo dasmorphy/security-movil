@@ -22,6 +22,19 @@ class _NewProjectTechnicalState extends ConsumerState<NewProjectTechnical> {
   int _locationSelection = 0;
   List<dynamic> selectedUsers = <dynamic>[];
 
+  // Solo Soporte / Asistencia (POST /inspection)
+  static const _supportTypes = ['Soporte', 'Asistencia'];
+  static const _priorities = ['Urgente', 'Alta', 'Media', 'Baja'];
+  String? _type;
+  String? _priority;
+  String? _responsibleId;
+  DateTime? _startDate;
+  DateTime? _endDate;
+  final _startDateCtrl = TextEditingController();
+  final _endDateCtrl = TextEditingController();
+  final FocusNode _startDateFocus = FocusNode();
+  final FocusNode _endDateFocus = FocusNode();
+
   final _observationsCtrl = TextEditingController();
   final _namesCtrl = TextEditingController();
 
@@ -55,12 +68,24 @@ class _NewProjectTechnicalState extends ConsumerState<NewProjectTechnical> {
         "roles": ["tecnico"]
       }
     );
+    if (widget.isSupport) {
+      ref.read(getResponsibleUsers.notifier).load(
+        filters: {
+          "roles": ["jefe_tecnico", "tecnico", "coordinador_tecnico"]
+        }
+      );
+    }
     super.initState();
   }
 
   @override
   void dispose() {
     _observationsCtrl.dispose();
+    _namesCtrl.dispose();
+    _startDateCtrl.dispose();
+    _endDateCtrl.dispose();
+    _startDateFocus.dispose();
+    _endDateFocus.dispose();
     _locationSelectionFocus.dispose();
     _clientSelectionFocus.dispose();
     _clientFocus.dispose();
@@ -94,6 +119,11 @@ class _NewProjectTechnicalState extends ConsumerState<NewProjectTechnical> {
     }
 
     final userData = authState.value!;
+
+    if (widget.isSupport) {
+      await _submitSupport(userData);
+      return;
+    }
 
     final data = {
       "user": userData.user,
@@ -133,6 +163,109 @@ class _NewProjectTechnicalState extends ConsumerState<NewProjectTechnical> {
     }
   }
 
+  /// Soporte / Asistencia: se crea en proxy-glpi-ms POST /inspection.
+  Future<void> _submitSupport(dynamic userData) async {
+    final clients = ref.read(getClientsTechnical);
+    final locations = ref.read(getLocationTechnical);
+    final responsibles = ref.read(getResponsibleUsers);
+
+    final client = clients.where((c) => c.idClient == _clientSelection).firstOrNull;
+    final location = locations.where((l) => l.idLocation == _locationSelection).firstOrNull;
+    final responsible = responsibles.where((u) => u.idUser == _responsibleId).firstOrNull;
+
+    // Fechas como la web: el día local a medianoche, en ISO UTC
+    final data = {
+      "type": _type,
+      "priority": _priority,
+      "title_ticket": _namesCtrl.text.trim(),
+      "client_id": _clientSelection,
+      "client_name": client?.name,
+      "ubication_id": _locationSelection,
+      "ubication_name": location?.name,
+      "responsible_id": _responsibleId,
+      "responsible_name": responsible?.attributes["fullname"],
+      "assigned_technicians": selectedUsers,
+      "start_date": _startDate!.toUtc().toIso8601String(),
+      "end_date": _endDate!.toUtc().toIso8601String(),
+      "user": userData.user,
+    };
+
+    GlobalLoadingBottomSheet.show(
+      status: OverlayStatus.loading,
+      message: "Guardando registro..."
+    );
+
+    final response = await widget.onSubmit.call(data);
+    if (!mounted) return;
+    setState(() => isLoading = false);
+
+    if (Navigator.canPop(context)) {
+      context.pop();
+    }
+
+    if (response.success) {
+      GlobalLoadingBottomSheet.show(
+        status: OverlayStatus.success,
+        message: "$_type registrado exitosamente",
+        autoDismiss: const Duration(seconds: 2)
+      );
+      ref.read(getInspectionSupport.notifier).load(
+        filters: {'technical': userData.idUser},
+      );
+    } else {
+      GlobalLoadingBottomSheet.show(
+        status: OverlayStatus.error,
+        message: 'Error: ${response.message ?? 'Error al guardar el registro. Intente nuevamente.'}',
+        autoDismiss: const Duration(seconds: 3),
+      );
+    }
+  }
+
+  String _formatDay(DateTime date) =>
+      '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year}';
+
+  Future<void> _pickDate({required bool isStart}) async {
+    final now = DateTime.now();
+    final initial = (isStart ? _startDate : _endDate) ?? _startDate ?? now;
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: initial,
+      firstDate: DateTime(now.year - 1),
+      lastDate: DateTime(now.year + 2),
+    );
+    if (picked == null) return;
+    final day = DateTime(picked.year, picked.month, picked.day);
+    setState(() {
+      if (isStart) {
+        _startDate = day;
+        _startDateCtrl.text = _formatDay(day);
+      } else {
+        _endDate = day;
+        _endDateCtrl.text = _formatDay(day);
+      }
+    });
+  }
+
+  Widget _dropdown({
+    required String? value,
+    required List<String> options,
+    required ValueChanged<String?> onChanged,
+  }) =>
+      DropdownButtonFormField<String>(
+        value: value,
+        dropdownColor: const Color.fromARGB(255, 20, 21, 23),
+        decoration: styleDecoration(),
+        hint: const Text('Seleccione una opción', style: TextStyle(color: Colors.white54)),
+        items: options
+            .map((option) => DropdownMenuItem(
+                  value: option,
+                  child: Text(option, style: const TextStyle(color: Colors.white)),
+                ))
+            .toList(),
+        onChanged: onChanged,
+        validator: (v) => v == null ? messageValidatorEmpty : null,
+      );
+
   void _clearCntrl() {
     _formKey.currentState?.reset();
     _namesCtrl.clear();
@@ -146,6 +279,7 @@ class _NewProjectTechnicalState extends ConsumerState<NewProjectTechnical> {
     final clientTech = ref.watch(getClientsTechnical);
     final locationTech = ref.watch(getLocationTechnical);
     final usersTechnical = ref.watch(getUsers);
+    final responsibleUsers = ref.watch(getResponsibleUsers);
 
     //Usuario no cargado o sesión inválida
     if (!authState.hasValue || authState.value == null) {
@@ -167,6 +301,23 @@ class _NewProjectTechnicalState extends ConsumerState<NewProjectTechnical> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+
+                  if (widget.isSupport) ...[
+                    const SizedBox(height: 12),
+                    CustomFieldLabelRequired(txtLabel: 'Tipo'),
+                    _dropdown(
+                      value: _type,
+                      options: _supportTypes,
+                      onChanged: (v) => setState(() => _type = v),
+                    ),
+                    const SizedBox(height: 12),
+                    CustomFieldLabelRequired(txtLabel: 'Prioridad'),
+                    _dropdown(
+                      value: _priority,
+                      options: _priorities,
+                      onChanged: (v) => setState(() => _priority = v),
+                    ),
+                  ],
 
                   const SizedBox(height: 12),
                   CustomFieldLabelRequired(txtLabel: 'Cliente'),
@@ -271,6 +422,30 @@ class _NewProjectTechnicalState extends ConsumerState<NewProjectTechnical> {
                     ),
                   ),
 
+                  if (widget.isSupport) ...[
+                    const SizedBox(height: 18),
+                    CustomFieldLabelRequired(txtLabel: 'Responsable'),
+                    DropdownButtonFormField<String>(
+                      value: _responsibleId,
+                      isExpanded: true,
+                      dropdownColor: const Color.fromARGB(255, 20, 21, 23),
+                      decoration: styleDecoration(),
+                      hint: const Text('Seleccione una opción', style: TextStyle(color: Colors.white54)),
+                      items: responsibleUsers
+                          .map((user) => DropdownMenuItem<String>(
+                                value: user.idUser,
+                                child: Text(
+                                  user.attributes["fullname"] ?? user.user,
+                                  style: const TextStyle(color: Colors.white),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ))
+                          .toList(),
+                      onChanged: (v) => setState(() => _responsibleId = v),
+                      validator: (v) => v == null ? messageValidatorEmpty : null,
+                    ),
+                  ],
+
                   const SizedBox(height: 18),
                   CustomFieldLabelRequired(txtLabel: 'Equipo Técnicos'),
                   GlowMultiSelectFormField<dynamic>(
@@ -294,7 +469,7 @@ class _NewProjectTechnicalState extends ConsumerState<NewProjectTechnical> {
                   ),
 
                   const SizedBox(height: 12),
-                  CustomFieldLabelRequired(txtLabel: 'Nombres del proyecto'),
+                  CustomFieldLabelRequired(txtLabel: widget.isSupport ? 'Título' : 'Nombres del proyecto'),
                   GlowTextFormField(
                     controller: _namesCtrl,
                     focusNode: _namesFocus,
@@ -305,19 +480,50 @@ class _NewProjectTechnicalState extends ConsumerState<NewProjectTechnical> {
                       return null;
                     },
                   ),
-                  const SizedBox(height: 12),
-                  CustomFieldLabelRequired(
-                    txtLabel: 'Descripción',
-                    isRequired: false,
-                  ),
-                  GlowTextFormField(
-                    hint: "Agrega algun detalle adicional (opcional)",
-                    controller: _observationsCtrl,
-                    focusNode: _observationsFocus,
-                    validator: (v) {
-                      return null;
-                    },
-                  ),
+                  if (widget.isSupport) ...[
+                    const SizedBox(height: 12),
+                    CustomFieldLabelRequired(txtLabel: 'Fecha inicio'),
+                    GlowTextFormField(
+                      controller: _startDateCtrl,
+                      focusNode: _startDateFocus,
+                      hint: 'dd/mm/aaaa',
+                      readOnly: true,
+                      onTap: () => _pickDate(isStart: true),
+                      suffixIcon: const Icon(Icons.calendar_today, color: Colors.white54, size: 18),
+                      validator: (_) => _startDate == null ? messageValidatorEmpty : null,
+                    ),
+                    const SizedBox(height: 12),
+                    CustomFieldLabelRequired(txtLabel: 'Fecha fin'),
+                    GlowTextFormField(
+                      controller: _endDateCtrl,
+                      focusNode: _endDateFocus,
+                      hint: 'dd/mm/aaaa',
+                      readOnly: true,
+                      onTap: () => _pickDate(isStart: false),
+                      suffixIcon: const Icon(Icons.calendar_today, color: Colors.white54, size: 18),
+                      validator: (_) {
+                        if (_endDate == null) return messageValidatorEmpty;
+                        if (_startDate != null && _endDate!.isBefore(_startDate!)) {
+                          return 'La fecha fin no puede ser anterior a la fecha inicio';
+                        }
+                        return null;
+                      },
+                    ),
+                  ] else ...[
+                    const SizedBox(height: 12),
+                    CustomFieldLabelRequired(
+                      txtLabel: 'Descripción',
+                      isRequired: false,
+                    ),
+                    GlowTextFormField(
+                      hint: "Agrega algun detalle adicional (opcional)",
+                      controller: _observationsCtrl,
+                      focusNode: _observationsFocus,
+                      validator: (v) {
+                        return null;
+                      },
+                    ),
+                  ],
 
                   const SizedBox(height: 12),
 

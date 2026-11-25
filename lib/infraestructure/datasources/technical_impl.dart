@@ -11,6 +11,7 @@ import 'package:zentinel/domain/entities/auditing_section.dart';
 import 'package:zentinel/domain/entities/client_technical.dart';
 import 'package:zentinel/domain/entities/graph_technical.dart';
 import 'package:zentinel/domain/entities/history_status_project.dart';
+import 'package:zentinel/domain/entities/inspection_support.dart';
 import 'package:zentinel/domain/entities/location_technical.dart';
 import 'package:zentinel/domain/entities/task_technical.dart';
 import 'package:zentinel/domain/entities/tech_material.dart';
@@ -56,7 +57,117 @@ class TechnicalImpl extends TechnicalDatasource {
   }
 
   @override
+  Future<List<InspectionSupport>> getInspectionSupport(Map<String, dynamic> filters) async {
+    final queryParams = <String, dynamic>{
+      'type': filters['type'] ?? ['Soporte', 'Asistencia'],
+    };
+
+    if (filters['technical'] != null) {
+      queryParams['technical'] = filters['technical'];
+    }
+
+    final response = await dio.get(
+      '/rest/proxy-glpi-api/v1.0/inspection',
+      options: Options(
+        headers: {'externalTransactionId': uuid, 'channel': 'ZENTINEL'},
+        // type=Soporte&type=Asistencia
+        listFormat: ListFormat.multi,
+      ),
+      queryParameters: queryParams,
+    );
+    final List inspectionJson = response.data['data'] ?? [];
+    return inspectionJson
+        .map((json) => InspectionSupport.fromJson(json))
+        .toList();
+  }
+
+  /// Registro de campo de un Soporte / Asistencia: va a proxy-glpi-ms
+  /// `/register-technical` (POST nuevo, PUT al continuar uno incompleto).
+  bool _isFieldRecord(Map<String, dynamic> data) => data['inspection_id'] != null;
+
+  Future<ApiResponse<dynamic>> _sendFieldRecord(
+    Map<String, dynamic> data, {
+    required bool isUpdate,
+  }) async {
+    try {
+      final images = (data['images'] as List?)?.whereType<Uint8List>().toList() ?? [];
+      final materials = (data['materials'] as List? ?? [])
+          .map((material) => {
+                'material_id': material['id_equipment'],
+                'quantity': material['quantity'],
+              })
+          .toList();
+
+      final body = <String, dynamic>{
+        'inspection_id': data['inspection_id'],
+        'field_record': true,
+        'description': data['resume'],
+        'vehicle': data['vehicle'],
+        'record_status': data['status'],
+        'materials': materials,
+        'user': data['user'],
+        // Solo se guarda el personal si llega el campo
+        if (data['technical_staff'] != null)
+          'technical_staff': data['technical_staff'],
+        if (isUpdate) 'id_management_technical': data['id_management_technical'],
+      };
+
+      final formData = FormData.fromMap({
+        'data': jsonEncode(body),
+        'channel': 'ZENTINEL',
+        'externalTransactionId': data['external_transaction_id'] ?? Uuid().v4(),
+      });
+
+      for (var i = 0; i < images.length; i++) {
+        formData.files.add(
+          MapEntry(
+            'files',
+            MultipartFile.fromBytes(
+              images[i],
+              filename: 'registro_tecnico_$i.webp',
+              contentType: MediaType('image', 'webp'),
+            ),
+          ),
+        );
+      }
+
+      const path = '/rest/proxy-glpi-api/v1.0/register-technical';
+      final response = isUpdate
+          ? await dio.put(path, data: formData, options: onlyError())
+          : await dio.post(path, data: formData, options: onlyError());
+
+      final responseBody = response.data;
+
+      return ApiResponse(
+        success: response.statusCode == 200,
+        errorCode: responseBody['error_code']?.toString(),
+        message: responseBody['message'],
+        data: responseBody['data'],
+      );
+    } catch (e) {
+      print('Error al guardar registro de campo: $e');
+      String messageError = "Error al guardar el registro";
+      if (e is DioException) {
+        if (e.type == DioExceptionType.connectionError ||
+            e.type == DioExceptionType.connectionTimeout ||
+            e.type == DioExceptionType.receiveTimeout) {
+          rethrow;
+        }
+        messageError = e.response?.data["message"] ?? messageError;
+      }
+      return ApiResponse(
+        success: false,
+        errorCode: 'save_error',
+        message: messageError,
+      );
+    }
+  }
+
+  @override
   Future<ApiResponse<dynamic>> saveTechnicalRecord(Map<String, dynamic> data) async {
+    if (_isFieldRecord(data)) {
+      return _sendFieldRecord(data, isUpdate: false);
+    }
     try {
       final images = (data['images'] as List?)?.whereType<Uint8List>().toList() ?? [];
       final techRecordData = Map<String, dynamic>.from(data);
@@ -354,6 +465,49 @@ class TechnicalImpl extends TechnicalDatasource {
     }
   }
 
+  /// Crea un Soporte / Asistencia en proxy-glpi-ms `POST /inspection`
+  /// (multipart: `data` con el JSON, igual que la web).
+  @override
+  Future<ApiResponse<dynamic>> saveInspectionSupport(Map<String, dynamic> data) async {
+    try {
+      final formData = FormData.fromMap({
+        'data': jsonEncode(data),
+        'channel': 'ZENTINEL',
+        'externalTransactionId': Uuid().v4(),
+      });
+
+      final response = await dio.post(
+        '/rest/proxy-glpi-api/v1.0/inspection',
+        data: formData,
+        options: onlyError(),
+      );
+
+      final body = response.data;
+
+      return ApiResponse(
+        success: response.statusCode == 200,
+        errorCode: body['error_code']?.toString(),
+        message: body['message'],
+        data: body['data'],
+      );
+    } catch (e) {
+      String messageError = "Error al guardar el soporte";
+      if (e is DioException) {
+        if (e.type == DioExceptionType.connectionError ||
+            e.type == DioExceptionType.connectionTimeout ||
+            e.type == DioExceptionType.receiveTimeout) {
+          rethrow;
+        }
+        messageError = e.response?.data?["message"] ?? messageError;
+      }
+      return ApiResponse(
+        success: false,
+        errorCode: 'save_error',
+        message: messageError,
+      );
+    }
+  }
+
   @override
   Future<ApiResponse<dynamic>> updateStatusProject(Map<String, dynamic> data) async {
     try {
@@ -459,6 +613,9 @@ class TechnicalImpl extends TechnicalDatasource {
 
   @override
   Future<ApiResponse<dynamic>> patchTechnicalRecord(Map<String, dynamic> data) async {
+    if (_isFieldRecord(data)) {
+      return _sendFieldRecord(data, isUpdate: true);
+    }
     try {
       final images = (data['images'] as List?)?.whereType<Uint8List>().toList() ?? [];
       final techRecordData = Map<String, dynamic>.from(data);

@@ -81,7 +81,7 @@ class _TechnicalRecordState extends ConsumerState<TechnicalRecordForm> {
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       final assignedIds = _assignedUserIds;
       await Future.wait([
-        ref.read(getTechMaterial.notifier).load(),
+        // ref.read(getTechMaterial.notifier).load(),
         if (assignedIds.isNotEmpty)
           ref.read(getUsers.notifier).load(filters: {'users': assignedIds}),
       ]);
@@ -179,8 +179,8 @@ class _TechnicalRecordState extends ConsumerState<TechnicalRecordForm> {
     //     : _selectedImages.length >= 6 && _selectedImages.length <= 10;
 
     return _vehicle != '0' &&
-        selectedUsers.isNotEmpty &&
-        materialsAdded.isNotEmpty;
+        selectedUsers.isNotEmpty;
+        // && materialsAdded.isNotEmpty;
         // &&
         // imagesValid;
   }
@@ -249,7 +249,9 @@ class _TechnicalRecordState extends ConsumerState<TechnicalRecordForm> {
       "resume": _observationsCtrl.text.trim(),
       "client_id": widget.taskData.cliendId,
       "location_id": widget.taskData.locationId,
-      "task_id": widget.taskData.taskId,
+      "task_id": widget.taskData.isInspection ? null : widget.taskData.taskId,
+      if (widget.taskData.isInspection)
+        "inspection_id": widget.taskData.inspectionId,
       "vehicle": _vehicle == '0' ? null : _vehicle,
       "technical_staff": selectedUsers,
       "user": userData.user,
@@ -263,7 +265,11 @@ class _TechnicalRecordState extends ConsumerState<TechnicalRecordForm> {
     print(data);
 
     if (widget.taskIncompleted != null) {
-      data['id_record'] = widget.taskIncompleted!.idRecord;
+      if (widget.taskIncompleted!.isFieldRecord) {
+        data['id_management_technical'] = widget.taskIncompleted!.idManagementTechnical;
+      } else {
+        data['id_record'] = widget.taskIncompleted!.idRecord;
+      }
     }
 
     // Verificar conexión a internet
@@ -310,15 +316,21 @@ class _TechnicalRecordState extends ConsumerState<TechnicalRecordForm> {
           message: "Registro guardado exitosamente",
           autoDismiss: const Duration(seconds: 2),
         );
-        ref
-            .read(getTaskTechnical.notifier)
-            .load(filters: 
-              {
-                'support': widget.isSupport,
-                if (userData.role == 'tecnico')
-                  'tech_assignments': userData.idUser,
-              }
-            );
+        if (widget.taskData.isInspection) {
+          ref
+              .read(getInspectionSupport.notifier)
+              .load(filters: {'technical': userData.idUser});
+        } else {
+          ref
+              .read(getTaskTechnical.notifier)
+              .load(filters: 
+                {
+                  'support': widget.isSupport,
+                  if (userData.role == 'tecnico')
+                    'tech_assignments': userData.idUser,
+                }
+              );
+        }
       } else {
         await _savePendingTechnical(data);
         GlobalLoadingBottomSheet.show(
@@ -346,7 +358,7 @@ class _TechnicalRecordState extends ConsumerState<TechnicalRecordForm> {
   Widget build(BuildContext context) {
     final authState = ref.watch(userSessionProvider);
     final theme = Theme.of(context);
-    final materials = ref.watch(getTechMaterial);
+    // final materials = ref.watch(getTechMaterial);
     final assignedIds = _assignedUserIds;
     final techUsers = ref
         .watch(getUsers)
@@ -509,93 +521,93 @@ class _TechnicalRecordState extends ConsumerState<TechnicalRecordForm> {
 
                 const SizedBox(height: 12),
 
-                CustomFieldLabelRequired(
-                  txtLabel: 'Equipos',
-                  isRequired: false,
-                ),
+                // CustomFieldLabelRequired(
+                //   txtLabel: 'Equipos',
+                //   isRequired: false,
+                // ),
 
-                if (materialsAdded.isNotEmpty)
-                  ...materialsAdded.asMap().entries.map((entry) {
-                    final index = entry.key;
-                    final item = entry.value;
+                // if (materialsAdded.isNotEmpty)
+                //   ...materialsAdded.asMap().entries.map((entry) {
+                //     final index = entry.key;
+                //     final item = entry.value;
 
-                    return TeamsItem(
-                      key: ValueKey(item['uid']),
-                      selectedMaterial: item['id_equipment'],
-                      quantity: item['quantity'],
-                      onDeleteMaterial: () {
-                        setState(() {
-                          materialsAdded.removeAt(index);
-                        });
-                      },
-                      onMaterialChanged: (v) {
-                        final material = materials.firstWhere(
-                          (e) => e.idEquipment == v,
-                        );
+                //     return TeamsItem(
+                //       key: ValueKey(item['uid']),
+                //       selectedMaterial: item['id_equipment'],
+                //       quantity: item['quantity'],
+                //       onDeleteMaterial: () {
+                //         setState(() {
+                //           materialsAdded.removeAt(index);
+                //         });
+                //       },
+                //       onMaterialChanged: (v) {
+                //         final material = materials.firstWhere(
+                //           (e) => e.idEquipment == v,
+                //         );
 
-                        materialsAdded[index]['id_equipment'] = v;
-                        materialsAdded[index]['name'] = material.product;
-                      },
+                //         materialsAdded[index]['id_equipment'] = v;
+                //         materialsAdded[index]['name'] = material.product;
+                //       },
 
-                      onQuantityChanged: (v) {
-                        setState(() {
-                          materialsAdded[index]['quantity'] = v;
-                        });
-                      },
+                //       onQuantityChanged: (v) {
+                //         setState(() {
+                //           materialsAdded[index]['quantity'] = v;
+                //         });
+                //       },
 
-                      onRemove: () {
-                        setState(() {
-                          materialsAdded.removeAt(index);
-                        });
-                      },
+                //       onRemove: () {
+                //         setState(() {
+                //           materialsAdded.removeAt(index);
+                //         });
+                //       },
 
-                      materials: materials,
-                    );
-                  }),
+                //       materials: materials,
+                //     );
+                //   }),
 
-                if (materialsAdded.length < materials.length) ...[
-                  GestureDetector(
-                    onTap: () {
-                      setState(() {
-                        materialsAdded.add({
-                          'uid': const Uuid().v4(),
-                          'id_equipment': 0,
-                          'name': '',
-                          'quantity': 1,
-                        });
-                      });
-                    },
-                    child: Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.start,
-                        children: [
-                          Icon(
-                            Icons.add_rounded,
-                            color: kTextSecondary,
-                            size: 18,
-                          ),
-                          SizedBox(width: 2),
-                          Text(
-                            "Añadir equipo",
-                            style: Theme.of(context).textTheme.titleMedium
-                                ?.copyWith(
-                                  color: const Color.fromARGB(
-                                    255,
-                                    137,
-                                    172,
-                                    255,
-                                  ),
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
+                // if (materialsAdded.length < materials.length) ...[
+                //   GestureDetector(
+                //     onTap: () {
+                //       setState(() {
+                //         materialsAdded.add({
+                //           'uid': const Uuid().v4(),
+                //           'id_equipment': 0,
+                //           'name': '',
+                //           'quantity': 1,
+                //         });
+                //       });
+                //     },
+                //     child: Container(
+                //       width: double.infinity,
+                //       padding: const EdgeInsets.symmetric(vertical: 14),
+                //       child: Row(
+                //         mainAxisAlignment: MainAxisAlignment.start,
+                //         children: [
+                //           Icon(
+                //             Icons.add_rounded,
+                //             color: kTextSecondary,
+                //             size: 18,
+                //           ),
+                //           SizedBox(width: 2),
+                //           Text(
+                //             "Añadir equipo",
+                //             style: Theme.of(context).textTheme.titleMedium
+                //                 ?.copyWith(
+                //                   color: const Color.fromARGB(
+                //                     255,
+                //                     137,
+                //                     172,
+                //                     255,
+                //                   ),
+                //                   fontSize: 12,
+                //                   fontWeight: FontWeight.w600,
+                //                 ),
+                //           ),
+                //         ],
+                //       ),
+                //     ),
+                //   ),
+                // ],
 
                 const SizedBox(height: 18),
 

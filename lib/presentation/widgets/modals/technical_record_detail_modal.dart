@@ -9,7 +9,19 @@ import 'package:zentinel/presentation/widgets/widgets.dart';
 class TechnicalRecordDetailModal extends StatelessWidget {
   final TechnicalRecord item;
 
-  const TechnicalRecordDetailModal({super.key, required this.item});
+  /// Cabecera para "Continuar". En un registro de campo es la del Soporte /
+  /// Asistencia, así el personal disponible es el asignado al caso.
+  final TechTaskHeader? taskHeader;
+
+  /// false oculta "Continuar" (p. ej. el caso ya está aprobado).
+  final bool canContinue;
+
+  const TechnicalRecordDetailModal({
+    super.key,
+    required this.item,
+    this.taskHeader,
+    this.canContinue = true,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -41,7 +53,12 @@ class TechnicalRecordDetailModal extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    detailRow('Código de tarea', item.taskCode),
+                    detailRow(
+                      item.isFieldRecord ? 'Código ${item.type ?? 'soporte'}' : 'Código de tarea',
+                      item.taskCode,
+                    ),
+                    if (item.codeManagement != null)
+                      detailRow('Código de registro', item.codeManagement!),
                     detailRow('Cliente', item.clientName),
                     detailRow('Ubicación', item.locationName),
                     detailRow('Estado', item.status),
@@ -101,7 +118,6 @@ class TechnicalRecordDetailModal extends StatelessWidget {
                       ),
                     
                     if (staffNames.isNotEmpty)
-                      if (item.materials?.isNotEmpty ?? false)
                         Padding(
                           padding: const EdgeInsets.symmetric(vertical: 6),
                           child: Column(
@@ -175,7 +191,7 @@ class TechnicalRecordDetailModal extends StatelessWidget {
                       ),
 
                     if (item.images.isNotEmpty)
-                      ImagesGrid(title: 'Imágenes', images: item.images, urlNetwork: 'https://vsion.telearseg.net',),
+                      ImagesGrid(title: 'Imágenes', images: item.images, urlNetwork: Environments.technicalUrl),
                   ],
                 ),
               ),
@@ -183,7 +199,7 @@ class TechnicalRecordDetailModal extends StatelessWidget {
 
             const SizedBox(height: 40),
 
-            if (item.status == 'Incompleto')
+            if (canContinue && item.status == 'Incompleto')
               SizedBox(
                 width: double.infinity,
                 child: ElevatedButton(
@@ -201,14 +217,18 @@ class TechnicalRecordDetailModal extends StatelessWidget {
                     ),
                   ),
                   onPressed: () => context.push('/new-task-technical', extra: {
-                    'taskHeader': TechTaskHeader(
+                    'taskHeader': taskHeader ?? TechTaskHeader(
                       client: item.clientName, 
                       codeTask: item.taskCode, 
                       location: item.locationName, 
                       createdBy: item.createdBy, 
                       cliendId: item.clientId, 
                       locationId: item.locationId, 
-                      taskId: item.taskId,
+                      taskId: item.taskId ?? item.inspectionId ?? 0,
+                      // Registro de campo de un Soporte / Asistencia: se continúa
+                      // en /register-technical
+                      inspectionId: item.isFieldRecord ? item.inspectionId : null,
+                      type: item.type,
                       nameResponsible: item.nameResponsible,
                       technicalsAssignments: item.technicalStaff?.map((staff) => TechnicalsAssignment(
                         userTechId: staff.userTechId ?? '',
@@ -216,7 +236,8 @@ class TechnicalRecordDetailModal extends StatelessWidget {
                         fullnameUser: staff.name ?? '',
                       )).toList(),
                     ),
-                    'registerIcompleted': item
+                    'registerIcompleted': item,
+                    'isSupport': item.isFieldRecord,
                   }),
                   child: const Text(
                     'Continuar',

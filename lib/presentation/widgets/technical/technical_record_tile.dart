@@ -3,11 +3,19 @@ import 'package:zentinel/config/utils/helper.dart';
 import 'package:zentinel/domain/entities/technical_record.dart';
 import 'package:zentinel/presentation/widgets/modals/technical_record_detail_modal.dart';
 import 'package:zentinel/presentation/widgets/shared/open_modal.dart';
+import 'package:zentinel/presentation/widgets/technical/record_technical_header.dart';
 
 class TechnicalRecordTile extends StatelessWidget {
   final TechnicalRecord item;
+  final TechTaskHeader? taskHeader;
+  final bool canContinue;
 
-  const TechnicalRecordTile({super.key, required this.item});
+  const TechnicalRecordTile({
+    super.key,
+    required this.item,
+    this.taskHeader,
+    this.canContinue = true,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -15,7 +23,11 @@ class TechnicalRecordTile extends StatelessWidget {
       borderRadius: BorderRadius.circular(8),
       onTap: () => ModalHelper.open(
         context,
-        child: TechnicalRecordDetailModal(item: item),
+        child: TechnicalRecordDetailModal(
+          item: item,
+          taskHeader: taskHeader,
+          canContinue: canContinue,
+        ),
       ),
       child: Padding(
         padding: const EdgeInsets.all(8),
@@ -27,7 +39,7 @@ class TechnicalRecordTile extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    item.taskCode,
+                    item.codeManagement ?? item.taskCode,
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                       color: Colors.white,
                       fontWeight: FontWeight.w600,

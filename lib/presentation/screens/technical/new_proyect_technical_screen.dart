@@ -26,7 +26,7 @@ class _NewProyectTechnicalScreenState extends ConsumerState<NewProyectTechnicalS
     return Scaffold(
       appBar: PreferredSize(
         preferredSize: const Size.fromHeight(60),
-        child: HeaderOptionsProfile(headerTxt: widget.isSupport ? "Registro soporte" : 'Registro de proyecto'),
+        child: HeaderOptionsProfile(headerTxt: widget.isSupport ? "Nuevo soporte / asistencia" : 'Registro de proyecto'),
       ),
       resizeToAvoidBottomInset: true,
       backgroundColor: const Color.fromARGB(255, 23, 24, 28),
@@ -37,9 +37,11 @@ class _NewProyectTechnicalScreenState extends ConsumerState<NewProyectTechnicalS
           NewProjectTechnical(
             isSupport: widget.isSupport,
             onSubmit: (data) async {
-              return await ref
-                .read(technicalRecordProvider.notifier)
-                .saveProjectTechnical(data);
+              final notifier = ref.read(technicalRecordProvider.notifier);
+              // El soporte / asistencia se crea en proxy-glpi-ms /inspection
+              return widget.isSupport
+                  ? await notifier.saveInspectionSupport(data)
+                  : await notifier.saveProjectTechnical(data);
             },
           ),
             

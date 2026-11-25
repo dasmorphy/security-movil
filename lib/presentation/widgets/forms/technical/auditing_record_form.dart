@@ -306,7 +306,9 @@ class _AuditingRecordFormState extends ConsumerState<AuditingRecordForm> {
       'data': {
         // Estos tres los completa quien consume el widget.
         'location_id': widget.locationId,
-        'task_id': widget.taskId,
+        'task_id': widget.taskData.isInspection ? null : widget.taskId,
+        if (widget.taskData.isInspection)
+          'inspection_id': widget.taskData.inspectionId,
         'responsible': widget.responsible,
         'user': authState.value!.user,
         'responses': responses,

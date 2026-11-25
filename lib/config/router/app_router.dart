@@ -136,6 +136,11 @@ final appRouter = GoRouter(
           },
         ),
         GoRoute(
+          path: 'list-support-technical',
+          name: SupportListScreen.name,
+          builder: (context, state) => const SupportListScreen(),
+        ),
+        GoRoute(
           path: 'list-technical-records',
           name: TechnicalRecordListScreen.name,
           builder: (context, state) => const TechnicalRecordListScreen(),

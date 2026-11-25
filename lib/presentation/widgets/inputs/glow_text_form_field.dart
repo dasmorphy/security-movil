@@ -24,6 +24,9 @@ class GlowTextFormField extends StatelessWidget {
   final TextInputType keyboardType;
   final List<TextInputFormatter>? inputFormatters;
   final String? Function(String?)? validator;
+  final bool readOnly;
+  final VoidCallback? onTap;
+  final Widget? suffixIcon;
 
   const GlowTextFormField({
     super.key,
@@ -37,6 +40,9 @@ class GlowTextFormField extends StatelessWidget {
     this.keyboardType = TextInputType.text,
     this.inputFormatters,
     this.validator,
+    this.readOnly = false,
+    this.onTap,
+    this.suffixIcon,
   });
 
   @override
@@ -70,6 +76,8 @@ class GlowTextFormField extends StatelessWidget {
             enabled: enabled,
             controller: controller,
             focusNode: focusNode,
+            readOnly: readOnly,
+            onTap: onTap,
             style: const TextStyle(color: Colors.white),
             maxLines: maxLines,
             maxLength: maxLength,
@@ -81,6 +89,7 @@ class GlowTextFormField extends StatelessWidget {
               filled: true,
               fillColor: fieldFill,
               hintText: hint,
+              suffixIcon: suffixIcon,
               contentPadding: const EdgeInsets.symmetric(
                 vertical: 14,
                 horizontal: 12,

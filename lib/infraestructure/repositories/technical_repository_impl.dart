@@ -4,6 +4,7 @@ import 'package:zentinel/domain/entities/auditing_section.dart';
 import 'package:zentinel/domain/entities/client_technical.dart';
 import 'package:zentinel/domain/entities/graph_technical.dart';
 import 'package:zentinel/domain/entities/history_status_project.dart';
+import 'package:zentinel/domain/entities/inspection_support.dart';
 import 'package:zentinel/domain/entities/location_technical.dart';
 import 'package:zentinel/domain/entities/task_technical.dart';
 import 'package:zentinel/domain/entities/tech_material.dart';
@@ -19,6 +20,11 @@ class TechnicalRepositoryImpl extends TechnicalRepository {
   @override
   Future<List<TaskTechnical>> getTaskTechnical(Map<String, dynamic> filters) {
     return datasource.getTaskTechnical(filters);
+  }
+
+  @override
+  Future<List<InspectionSupport>> getInspectionSupport(Map<String, dynamic> filters) {
+    return datasource.getInspectionSupport(filters);
   }
 
   @override
@@ -54,6 +60,11 @@ class TechnicalRepositoryImpl extends TechnicalRepository {
   @override
   Future<ApiResponse<dynamic>> saveProjectTechnical(Map<String, dynamic> data) {
     return datasource.saveProjectTechnical(data);
+  }
+
+  @override
+  Future<ApiResponse<dynamic>> saveInspectionSupport(Map<String, dynamic> data) {
+    return datasource.saveInspectionSupport(data);
   }
 
   @override

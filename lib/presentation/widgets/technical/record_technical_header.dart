@@ -13,6 +13,17 @@ class TechTaskHeader {
   final String createdBy;
   List<TechnicalsAssignment>? technicalsAssignments;
 
+  /// Datos propios de soportes / asistencias (GLPI). Si [inspectionId] es
+  /// distinto de null el registro corresponde a una inspección y no a un
+  /// proyecto.
+  final int? inspectionId;
+  final String? title;
+  final String? type;
+  final String? priority;
+  final String? status;
+
+  bool get isInspection => inspectionId != null;
+
   TechTaskHeader({
     required this.client,
     required this.codeTask,
@@ -23,6 +34,11 @@ class TechTaskHeader {
     required this.taskId, 
     this.nameResponsible,
     this.technicalsAssignments,
+    this.inspectionId,
+    this.title,
+    this.type,
+    this.priority,
+    this.status,
   });
 }
 
@@ -50,10 +66,52 @@ class RecordTechnicalHeader extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          if (taskData.isInspection) ...[
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    taskData.codeTask,
+                    style: const TextStyle(
+                      color: Color.fromARGB(255, 150, 150, 150),
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: 0.5,
+                    ),
+                  ),
+                ),
+                if ((taskData.type ?? '').isNotEmpty)
+                  _Badge(
+                    text: taskData.type!,
+                    color: const Color.fromARGB(255, 76, 195, 233),
+                  ),
+                if ((taskData.priority ?? '').isNotEmpty) ...[
+                  const SizedBox(width: 6),
+                  _Badge(
+                    text: taskData.priority!,
+                    color: _priorityColor(taskData.priority!),
+                  ),
+                ],
+              ],
+            ),
+            if ((taskData.title ?? '').isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Text(
+                taskData.title!,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+            const SizedBox(height: 14),
+          ],
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Column(
+              Expanded(
+                child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const Text(
@@ -75,6 +133,7 @@ class RecordTechnicalHeader extends StatelessWidget {
                     ),
                   ),
                 ],
+                ),
               ),
               // Container(
               //   padding: const EdgeInsets.symmetric(
@@ -117,7 +176,54 @@ class RecordTechnicalHeader extends StatelessWidget {
               ),
             ],
           ),
+          if (taskData.isInspection && (taskData.status ?? '').isNotEmpty) ...[
+            const SizedBox(height: 12),
+            _InfoColumn(
+              label: 'ESTADO',
+              value: taskData.status!,
+              icon: Icons.flag_outlined,
+            ),
+          ],
         ],
+      ),
+    );
+  }
+
+  Color _priorityColor(String priority) {
+    switch (priority.toLowerCase()) {
+      case 'alta':
+      case 'urgente':
+        return const Color.fromARGB(255, 239, 98, 98);
+      case 'media':
+        return const Color.fromARGB(255, 240, 180, 70);
+      default:
+        return const Color.fromARGB(255, 110, 200, 140);
+    }
+  }
+}
+
+class _Badge extends StatelessWidget {
+  final String text;
+  final Color color;
+
+  const _Badge({required this.text, required this.color});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.18),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Text(
+        text,
+        style: TextStyle(
+          color: color,
+          fontSize: 11,
+          fontWeight: FontWeight.bold,
+          letterSpacing: 0.3,
+        ),
       ),
     );
   }
